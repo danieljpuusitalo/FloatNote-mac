@@ -1,0 +1,2025 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Daniel's Anti-Notion FloatNote</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg-deep: #0f0f1a;
+      --bg-surface: #1e1e32;
+      --bg-overlay: #252540;
+      --bg-card: rgba(255, 255, 255, 0.04);
+      --bg-card-hover: rgba(255, 255, 255, 0.07);
+      --text-primary: #e2e4f0;
+      --text-secondary: #8b8da8;
+      --text-muted: #5a5c74;
+      --accent: #b48eff;
+      --accent-glow: rgba(180, 142, 255, 0.25);
+      --blue: #5b9cf5;
+      --green: #6dd4a0;
+      --red: #f06292;
+      --yellow: #ffd180;
+      --border: rgba(255, 255, 255, 0.06);
+      --border-light: rgba(255, 255, 255, 0.1);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+      background: var(--bg-deep);
+      color: var(--text-primary);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Single ambient glow - lightweight */
+    body::before {
+      content: '';
+      position: fixed;
+      top: -40%; left: -20%;
+      width: 80%; height: 80%;
+      background: radial-gradient(ellipse, var(--accent-glow) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Onboarding overlay */
+    .onboarding-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: var(--bg-deep);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      -webkit-app-region: drag;
+    }
+    .onboarding-overlay.hidden { display: none; }
+    .onboarding-card {
+      -webkit-app-region: no-drag;
+      width: 320px;
+      text-align: center;
+    }
+    .onboarding-card h1 {
+      font-size: 22px;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), var(--blue));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+    }
+    .onboarding-card p {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 22px;
+    }
+    .onboarding-field {
+      margin-bottom: 14px;
+      text-align: left;
+    }
+    .onboarding-field label {
+      display: block;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+    .onboarding-field input,
+    .onboarding-field select {
+      width: 100%;
+      padding: 10px 12px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-light);
+      border-radius: 8px;
+      color: var(--text-primary);
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .onboarding-field input:focus,
+    .onboarding-field select:focus {
+      border-color: var(--accent);
+    }
+    .onboarding-field select option {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+    }
+    .onboarding-btn {
+      width: 100%;
+      padding: 11px;
+      margin-top: 8px;
+      background: var(--accent);
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+      font-family: inherit;
+    }
+    .onboarding-btn:hover { opacity: 0.85; }
+    .onboarding-error {
+      color: var(--red);
+      font-size: 11px;
+      margin-top: 6px;
+      min-height: 16px;
+    }
+
+    /* Title bar */
+    .titlebar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(15, 15, 26, 0.95);
+      padding: 10px 14px 10px 78px;
+      -webkit-app-region: drag;
+      user-select: none;
+      flex-shrink: 0;
+      border-bottom: 1px solid var(--border);
+      position: relative;
+      z-index: 10;
+    }
+    .titlebar-title {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      background: linear-gradient(135deg, var(--accent), var(--blue));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-transform: uppercase;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      background: rgba(15, 15, 26, 0.9);
+      flex-shrink: 0;
+      padding: 0 8px;
+      gap: 2px;
+      border-bottom: 1px solid var(--border);
+      position: relative;
+      z-index: 10;
+    }
+    .tab {
+      flex: 1; padding: 10px 8px; text-align: center; font-size: 11px; font-weight: 600;
+      cursor: pointer; border-bottom: 2px solid transparent; color: var(--text-muted);
+      transition: color 0.2s, border-color 0.2s; letter-spacing: 0.3px;
+    }
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .tab:hover:not(.active) { color: var(--text-secondary); }
+
+    /* Category toggle */
+    .category-bar {
+      display: flex; background: rgba(15, 15, 26, 0.6); flex-shrink: 0;
+      padding: 8px 14px; gap: 8px; position: relative; z-index: 10;
+    }
+    .cat-btn {
+      flex: 1; padding: 7px; text-align: center; font-size: 11px; font-weight: 600;
+      border: 1px solid var(--border-light); border-radius: 8px; background: transparent;
+      color: var(--text-muted); cursor: pointer; transition: all 0.2s; letter-spacing: 0.3px;
+    }
+    .cat-btn:hover { background: var(--bg-card-hover); color: var(--text-secondary); }
+    .cat-btn.active-pro {
+      background: rgba(91, 156, 245, 0.15);
+      color: var(--blue); border-color: rgba(91, 156, 245, 0.3);
+    }
+    .cat-btn.active-per {
+      background: rgba(109, 212, 160, 0.15);
+      color: var(--green); border-color: rgba(109, 212, 160, 0.3);
+    }
+
+    /* Panels */
+    .panel {
+      flex: 1; display: none; flex-direction: column; overflow: hidden;
+      position: relative; z-index: 5;
+    }
+    .panel.active { display: flex; }
+
+    /* Notes */
+    .notes-editor {
+      flex: 1; background: transparent; color: var(--text-primary); border: none; padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif; font-size: 13.5px; line-height: 1.7;
+      outline: none; letter-spacing: 0.2px; overflow-y: auto;
+      word-wrap: break-word;
+    }
+    .notes-editor:empty::before {
+      content: 'Start typing... (\2318B bold, \2318I italic, \2318L bullet, # heading)';
+      color: var(--text-muted); font-style: italic; pointer-events: none;
+    }
+    .notes-editor .note-heading {
+      display: block; font-size: 15.5px; font-weight: 700; color: var(--accent);
+      border-bottom: 1px solid rgba(180, 142, 255, 0.2); padding-bottom: 4px;
+      margin: 12px 0 6px 0; letter-spacing: 0.4px; position: relative;
+    }
+    .notes-editor .note-heading:first-child { margin-top: 0; }
+    .notes-editor .note-heading .section-delete {
+      position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+      background: none; border: none; color: var(--text-muted); cursor: pointer;
+      font-size: 14px; line-height: 1; padding: 2px 5px; border-radius: 3px;
+      opacity: 0; transition: opacity 0.15s, color 0.15s;
+    }
+    .notes-editor .note-heading:hover .section-delete { opacity: 1; }
+    .notes-editor .note-heading .section-delete:hover { color: var(--red); }
+    .notes-editor .note-bullet {
+      display: block; padding-left: 28px; min-height: 1.7em; position: relative;
+    }
+    .notes-editor .note-bullet::before {
+      content: '\2022'; position: absolute; left: 10px; color: var(--text-secondary); font-size: 15px;
+    }
+
+    /* Inline formatting inside editor */
+    .notes-editor b, .notes-editor strong { font-weight: 700; }
+    .notes-editor i, .notes-editor em { font-style: italic; }
+    .notes-editor u { text-decoration: underline; text-underline-offset: 2px; }
+    .notes-editor s, .notes-editor strike { text-decoration: line-through; color: var(--text-muted); }
+
+    /* Title heading (# ) */
+    .notes-editor .note-title {
+      display: block; font-size: 20px; font-weight: 700; color: var(--text-primary);
+      margin: 12px 0 6px 0; letter-spacing: 0.3px; position: relative;
+    }
+    .notes-editor .note-title:first-child { margin-top: 0; }
+    .notes-editor .note-title .section-delete {
+      position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+      background: none; border: none; color: var(--text-muted); cursor: pointer;
+      font-size: 14px; line-height: 1; padding: 2px 5px; border-radius: 3px;
+      opacity: 0; transition: opacity 0.15s, color 0.15s;
+    }
+    .notes-editor .note-title:hover .section-delete { opacity: 1; }
+    .notes-editor .note-title .section-delete:hover { color: var(--red); }
+
+    /* Subheading (### ) */
+    .notes-editor .note-subheading {
+      display: block; font-size: 14px; font-weight: 600; color: var(--text-secondary);
+      margin: 10px 0 4px 0; letter-spacing: 0.3px; position: relative;
+    }
+    .notes-editor .note-subheading:first-child { margin-top: 0; }
+    .notes-editor .note-subheading .section-delete {
+      position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+      background: none; border: none; color: var(--text-muted); cursor: pointer;
+      font-size: 14px; line-height: 1; padding: 2px 5px; border-radius: 3px;
+      opacity: 0; transition: opacity 0.15s, color 0.15s;
+    }
+    .notes-editor .note-subheading:hover .section-delete { opacity: 1; }
+    .notes-editor .note-subheading .section-delete:hover { color: var(--red); }
+
+    /* Numbered list */
+    .notes-editor .note-numbered {
+      display: block; padding-left: 28px; min-height: 1.7em; position: relative;
+    }
+    .notes-editor .note-numbered::before {
+      content: attr(data-num) '.'; position: absolute; left: 8px; color: var(--text-secondary);
+      font-size: 13px; font-weight: 600;
+    }
+
+    /* Checklist inside notes editor */
+    .notes-editor .note-checklist {
+      display: flex; align-items: flex-start; gap: 8px; min-height: 1.7em; padding: 1px 0;
+    }
+    .notes-editor .note-checklist .check-box {
+      appearance: none; -webkit-appearance: none;
+      width: 16px; height: 16px; border: 2px solid var(--text-muted);
+      border-radius: 4px; cursor: pointer; flex-shrink: 0;
+      margin-top: 3px; transition: all 0.15s; background: transparent;
+    }
+    .notes-editor .note-checklist .check-box:checked {
+      background: var(--accent); border-color: var(--accent);
+    }
+    .notes-editor .note-checklist .check-box:checked::after {
+      content: ''; position: absolute; left: 4px; top: 1px;
+      width: 5px; height: 9px; border: solid white; border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
+    .notes-editor .note-checklist .check-box { position: relative; }
+    .notes-editor .note-checklist .check-text {
+      flex: 1; outline: none; min-width: 0;
+    }
+    .notes-editor .note-checklist.checked .check-text {
+      text-decoration: line-through; color: var(--text-muted);
+    }
+
+    /* Indent levels */
+    .notes-editor .indent-1 { margin-left: 28px; }
+    .notes-editor .indent-2 { margin-left: 56px; }
+    .notes-editor .indent-3 { margin-left: 84px; }
+
+    /* Inline code */
+    .notes-editor code {
+      font-family: 'SF Mono', Menlo, Monaco, monospace;
+      background: rgba(180, 142, 255, 0.1); color: var(--accent);
+      padding: 1px 5px; border-radius: 4px; font-size: 12.5px;
+    }
+
+    /* Checklist */
+    .checklist-items { flex: 1; overflow-y: auto; padding: 8px 14px; }
+
+    .inline-input {
+      display: flex; align-items: center; gap: 10px; padding: 8px 8px; margin-top: 4px;
+    }
+    .inline-input .bullet {
+      width: 16px; height: 16px; border: 2px solid var(--text-muted); border-radius: 4px;
+      flex-shrink: 0; opacity: 0.5;
+    }
+    .inline-input input {
+      flex: 1; background: transparent; border: none;
+      border-bottom: 1px solid var(--border-light);
+      color: var(--text-primary); font-size: 13px; padding: 6px 0; outline: none;
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif; transition: border-color 0.2s;
+    }
+    .inline-input input:focus { border-bottom-color: var(--accent); }
+    .inline-input input::placeholder { color: var(--text-muted); font-style: italic; }
+
+    .checklist-item {
+      display: flex; align-items: center; gap: 10px; padding: 9px 8px;
+      border-radius: 8px; transition: background 0.15s; border: 1px solid transparent;
+      position: relative;
+    }
+    .checklist-item:hover {
+      background: var(--bg-card-hover); border-color: var(--border);
+    }
+    .checklist-item input[type="checkbox"] {
+      appearance: none; -webkit-appearance: none;
+      width: 17px; height: 17px; border: 2px solid var(--text-muted);
+      border-radius: 4px; cursor: pointer; flex-shrink: 0;
+      transition: all 0.15s; position: relative; background: transparent;
+    }
+    .checklist-item input[type="checkbox"]:checked {
+      background: var(--accent); border-color: var(--accent);
+    }
+    .checklist-item input[type="checkbox"]:checked::after {
+      content: '';
+      position: absolute; left: 4px; top: 1px;
+      width: 5px; height: 9px;
+      border: solid white; border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
+    .checklist-item .item-text { flex: 1; font-size: 13px; cursor: default; }
+    .checklist-item.checked .item-text { text-decoration: line-through; color: var(--text-muted); }
+    .checklist-item .delete-btn {
+      background: none; border: none; color: var(--text-muted); cursor: pointer;
+      font-size: 16px; padding: 0 4px; opacity: 0; transition: opacity 0.15s;
+    }
+    .checklist-item:hover .delete-btn { opacity: 1; }
+    .checklist-item .delete-btn:hover { color: var(--red); }
+
+    /* Priority border accent */
+    .checklist-item.priority-high { border-left-color: var(--red) !important; }
+    .checklist-item.priority-medium { border-left-color: var(--yellow) !important; }
+    .checklist-item.priority-low { border-left-color: var(--blue) !important; }
+
+    /* Priority flag button */
+    .priority-btn {
+      background: none; border: none; cursor: pointer;
+      font-size: 12px; padding: 0 2px; flex-shrink: 0;
+      color: var(--text-muted); opacity: 0.2; transition: opacity 0.15s, color 0.15s;
+      line-height: 1; font-family: inherit;
+    }
+    .checklist-item:hover .priority-btn { opacity: 0.6; }
+    .priority-btn.p-high { color: var(--red); opacity: 1 !important; }
+    .priority-btn.p-medium { color: var(--yellow); opacity: 1 !important; }
+    .priority-btn.p-low { color: var(--blue); opacity: 1 !important; }
+
+    /* Date badge (shown on hover) */
+    .item-date-badge {
+      font-size: 9.5px; color: var(--text-muted); opacity: 0;
+      transition: opacity 0.15s; white-space: nowrap; flex-shrink: 0;
+      letter-spacing: 0.2px;
+    }
+    .checklist-item:hover .item-date-badge { opacity: 0.65; }
+
+    /* Clean list toolbar */
+    .checklist-toolbar {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 4px 14px 0; flex-shrink: 0;
+    }
+    .clean-btn {
+      padding: 3px 10px; font-size: 10px; font-weight: 600; letter-spacing: 0.3px;
+      border: 1px solid var(--border-light); border-radius: 6px; background: transparent;
+      color: var(--text-muted); cursor: pointer; transition: all 0.15s; font-family: inherit;
+    }
+    .clean-btn:hover {
+      color: var(--red); border-color: rgba(240, 98, 146, 0.4);
+      background: rgba(240, 98, 146, 0.08);
+    }
+
+    /* Sort select */
+    .sort-select {
+      padding: 3px 8px; font-size: 10px; font-weight: 600; letter-spacing: 0.3px;
+      border: 1px solid var(--border-light); border-radius: 6px;
+      background: transparent; color: var(--text-muted); cursor: pointer;
+      transition: all 0.15s; font-family: inherit; outline: none;
+      appearance: none; -webkit-appearance: none;
+    }
+    .sort-select:hover { color: var(--text-secondary); }
+    .sort-select option { background: var(--bg-surface); color: var(--text-primary); }
+
+    /* Deadline button */
+    .deadline-btn {
+      background: none; border: none; cursor: pointer;
+      font-size: 11px; padding: 0 2px; flex-shrink: 0;
+      opacity: 0; transition: opacity 0.15s; line-height: 1; font-family: inherit;
+      color: var(--text-muted);
+    }
+    .checklist-item:hover .deadline-btn { opacity: 0.5; }
+    .deadline-btn.has-deadline { opacity: 1 !important; color: var(--yellow); }
+    .deadline-btn.overdue { opacity: 1 !important; color: var(--red); }
+
+    /* Deadline badge */
+    .deadline-badge {
+      font-size: 9.5px; white-space: nowrap; flex-shrink: 0; letter-spacing: 0.2px;
+      padding: 1px 5px; border-radius: 4px;
+      background: rgba(255, 209, 128, 0.1); color: var(--yellow);
+      border: 1px solid rgba(255, 209, 128, 0.2);
+    }
+    .deadline-badge.overdue {
+      background: rgba(240, 98, 146, 0.1); color: var(--red);
+      border-color: rgba(240, 98, 146, 0.25);
+    }
+
+    /* Dashboard */
+    .dashboard { flex: 1; overflow-y: auto; padding: 14px; }
+
+    /* Stoic Quote */
+    .quote-card {
+      background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 8%, transparent), rgba(91, 156, 245, 0.05));
+      border: 1px solid color-mix(in srgb, var(--accent) 12%, transparent);
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 14px;
+      position: relative;
+      overflow: hidden;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+    .quote-card:hover { border-color: color-mix(in srgb, var(--accent) 25%, transparent); }
+    .quote-card::before {
+      content: '\201C';
+      position: absolute;
+      top: -4px; left: 10px;
+      font-size: 52px;
+      font-family: Georgia, 'Times New Roman', serif;
+      color: color-mix(in srgb, var(--accent) 12%, transparent);
+      pointer-events: none;
+      line-height: 1;
+    }
+    .quote-text {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-style: italic;
+      font-size: 13.5px;
+      line-height: 1.6;
+      color: var(--text-primary);
+      margin-bottom: 8px;
+      padding-left: 4px;
+      transition: opacity 0.35s;
+    }
+    .quote-text.fading { opacity: 0; }
+    .quote-author {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--accent);
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      text-align: right;
+      transition: opacity 0.35s;
+    }
+    .quote-author.fading { opacity: 0; }
+    .quote-hint {
+      position: absolute;
+      bottom: 6px; left: 18px;
+      font-size: 9px;
+      color: var(--text-muted);
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .quote-card:hover .quote-hint { opacity: 1; }
+
+    /* Stats */
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      text-align: center;
+      transition: background 0.2s, border-color 0.2s, transform 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .stat-card:hover::before { opacity: 1; }
+    .stat-card:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--border-light);
+      transform: translateY(-1px);
+    }
+    .stat-card:nth-child(1)::before { background: linear-gradient(90deg, transparent, var(--accent), transparent); }
+    .stat-card:nth-child(2)::before { background: linear-gradient(90deg, transparent, var(--yellow), transparent); }
+    .stat-card:nth-child(3)::before { background: linear-gradient(90deg, transparent, var(--blue), transparent); }
+    .stat-card:nth-child(4)::before { background: linear-gradient(90deg, transparent, var(--green), transparent); }
+    .stat-icon { font-size: 18px; margin-bottom: 2px; }
+    .stat-value {
+      font-size: 26px; font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), #d4a8ff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      line-height: 1.2;
+    }
+    .stat-label {
+      font-size: 10px; color: var(--text-muted); margin-top: 3px;
+      text-transform: uppercase; letter-spacing: 0.5px; font-weight: 500;
+    }
+    .stat-value.blue {
+      background: linear-gradient(135deg, var(--blue), #82b5f7);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .stat-value.green {
+      background: linear-gradient(135deg, var(--green), #9ae8c0);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .stat-value.yellow {
+      background: linear-gradient(135deg, var(--yellow), #ffe0a0);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+
+    /* Chart */
+    .chart-container {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .chart-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .chart-title {
+      font-size: 11px; font-weight: 600; color: var(--text-secondary);
+      text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    .chart-toggle {
+      display: flex; gap: 4px;
+    }
+    .chart-toggle-btn {
+      padding: 3px 10px;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      border: 1px solid var(--border-light);
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: inherit;
+    }
+    .chart-toggle-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .chart-toggle-btn:hover:not(.active) {
+      color: var(--text-secondary);
+      background: var(--bg-card-hover);
+    }
+    canvas { width: 100% !important; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--bg-overlay); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+    ::selection { background: var(--accent-glow); color: white; }
+  </style>
+</head>
+<body>
+  <!-- Onboarding -->
+  <div class="onboarding-overlay hidden" id="onboarding">
+    <div class="onboarding-card">
+      <h1>Welcome to FloatNote</h1>
+      <p>Let's personalize your experience.</p>
+      <div class="onboarding-field">
+        <label>Your Name</label>
+        <input type="text" id="onboard-name" placeholder="Enter your name" maxlength="30" autocomplete="off">
+      </div>
+      <div class="onboarding-field">
+        <label>Accent Colour</label>
+        <select id="onboard-color">
+          <option value="purple">Purple</option>
+          <option value="blue">Blue</option>
+          <option value="green">Green</option>
+          <option value="pink">Pink</option>
+          <option value="gold">Gold</option>
+        </select>
+      </div>
+      <button class="onboarding-btn" id="onboard-go">Get Started</button>
+      <div class="onboarding-error" id="onboard-error"></div>
+    </div>
+  </div>
+
+  <div class="titlebar">
+    <span class="titlebar-title">FloatNote</span>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="dashboard">Dashboard</div>
+    <div class="tab" data-tab="notes">Notes</div>
+    <div class="tab" data-tab="checklist">Checklist</div>
+  </div>
+
+  <!-- Dashboard -->
+  <div class="panel active" id="panel-dashboard">
+    <div class="dashboard">
+      <div class="quote-card" id="quote-card" title="Click for a new quote">
+        <div class="quote-text" id="quote-text"></div>
+        <div class="quote-author" id="quote-author"></div>
+        <div class="quote-hint">click for another</div>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-icon">&#x1F3AF;</div>
+          <div class="stat-value" id="stat-total">0</div>
+          <div class="stat-label">Completed</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon">&#x1F4CB;</div>
+          <div class="stat-value yellow" id="stat-pending">0</div>
+          <div class="stat-label">Open Tasks</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon">&#x1F4BC;</div>
+          <div class="stat-value blue" id="stat-pro">0</div>
+          <div class="stat-label">Professional</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon">&#x1F331;</div>
+          <div class="stat-value green" id="stat-per">0</div>
+          <div class="stat-label">Personal</div>
+        </div>
+      </div>
+      <div class="chart-container">
+        <div class="chart-header">
+          <div class="chart-title">Productivity</div>
+          <div class="chart-toggle">
+            <button class="chart-toggle-btn active" id="chart-daily">Daily</button>
+            <button class="chart-toggle-btn" id="chart-cumulative">Cumulative</button>
+          </div>
+        </div>
+        <canvas id="chart" height="180"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notes -->
+  <div class="panel" id="panel-notes">
+    <div class="category-bar">
+      <button class="cat-btn active-pro" data-cat="professional" id="notes-cat-pro">Professional</button>
+      <button class="cat-btn" data-cat="personal" id="notes-cat-per">Personal</button>
+    </div>
+    <div class="notes-editor" id="notes-editor" contenteditable="true"></div>
+  </div>
+
+  <!-- Checklist -->
+  <div class="panel" id="panel-checklist">
+    <div class="category-bar">
+      <button class="cat-btn active-pro" data-cat="professional" id="cl-cat-pro">Professional</button>
+      <button class="cat-btn" data-cat="personal" id="cl-cat-per">Personal</button>
+    </div>
+    <div class="checklist-toolbar">
+      <select class="sort-select" id="sort-select">
+        <option value="none">&#x21F5; Sort</option>
+        <option value="date">Date added</option>
+        <option value="priority">Priority</option>
+      </select>
+      <button class="clean-btn" id="clean-btn">Clean list</button>
+    </div>
+    <div class="checklist-items" id="checklist-items"></div>
+  </div>
+
+  <script>
+    // --- Stoic Quotes ---
+    const STOIC_QUOTES = [
+      { text: "We suffer more often in imagination than in reality.", author: "Seneca" },
+      { text: "The happiness of your life depends upon the quality of your thoughts.", author: "Marcus Aurelius" },
+      { text: "Man is not worried by real problems so much as by his imagined anxieties about real problems.", author: "Epictetus" },
+      { text: "Waste no more time arguing about what a good man should be. Be one.", author: "Marcus Aurelius" },
+      { text: "He who fears death will never do anything worthy of a man who is alive.", author: "Seneca" },
+      { text: "It is not that we have a short time to live, but that we waste a great deal of it.", author: "Seneca" },
+      { text: "You have power over your mind, not outside events. Realize this, and you will find strength.", author: "Marcus Aurelius" },
+      { text: "First say to yourself what you would be; and then do what you have to do.", author: "Epictetus" },
+      { text: "The best revenge is not to be like your enemy.", author: "Marcus Aurelius" },
+      { text: "Difficulties strengthen the mind, as labor does the body.", author: "Seneca" },
+      { text: "No man is free who is not master of himself.", author: "Epictetus" },
+      { text: "If it is not right, do not do it; if it is not true, do not say it.", author: "Marcus Aurelius" },
+      { text: "We are more often frightened than hurt; and we suffer more from imagination than from reality.", author: "Seneca" },
+      { text: "How long are you going to wait before you demand the best for yourself?", author: "Epictetus" },
+      { text: "The soul becomes dyed with the colour of its thoughts.", author: "Marcus Aurelius" },
+      { text: "True happiness is to enjoy the present, without anxious dependence upon the future.", author: "Seneca" },
+      { text: "Make the best use of what is in your power, and take the rest as it happens.", author: "Epictetus" },
+      { text: "Very little is needed to make a happy life; it is all within yourself, in your way of thinking.", author: "Marcus Aurelius" },
+      { text: "Luck is what happens when preparation meets opportunity.", author: "Seneca" },
+      { text: "It's not what happens to you, but how you react to it that matters.", author: "Epictetus" },
+      { text: "Never let the future disturb you. You will meet it, if you have to, with the same weapons of reason which today arm you against the present.", author: "Marcus Aurelius" },
+      { text: "A gem cannot be polished without friction, nor a man perfected without trials.", author: "Seneca" },
+      { text: "Wealth consists not in having great possessions, but in having few wants.", author: "Epictetus" },
+      { text: "The impediment to action advances action. What stands in the way becomes the way.", author: "Marcus Aurelius" },
+      { text: "Begin at once to live, and count each separate day as a separate life.", author: "Seneca" },
+      { text: "Don't explain your philosophy. Embody it.", author: "Epictetus" },
+      { text: "When you arise in the morning, think of what a precious privilege it is to be alive.", author: "Marcus Aurelius" },
+      { text: "As is a tale, so is life: not how long it is, but how good it is, is what matters.", author: "Seneca" },
+      { text: "Only the educated are free.", author: "Epictetus" },
+      { text: "Dwell on the beauty of life. Watch the stars, and see yourself running with them.", author: "Marcus Aurelius" },
+      { text: "Every new beginning comes from some other beginning's end.", author: "Seneca" },
+      { text: "He is a wise man who does not grieve for the things which he has not, but rejoices for those which he has.", author: "Epictetus" },
+      { text: "Accept the things to which fate binds you, and love the people with whom fate brings you together.", author: "Marcus Aurelius" },
+      { text: "Sometimes even to live is an act of courage.", author: "Seneca" },
+      { text: "There is only one way to happiness and that is to cease worrying about things which are beyond the power of our will.", author: "Epictetus" },
+      { text: "The object of life is not to be on the side of the majority, but to escape finding oneself in the ranks of the insane.", author: "Marcus Aurelius" },
+      // Nietzsche
+      { text: "Without music, life would be a mistake.", author: "Nietzsche" },
+      { text: "That which does not kill us makes us stronger.", author: "Nietzsche" },
+      { text: "He who has a why to live can bear almost any how.", author: "Nietzsche" },
+      { text: "One must still have chaos in oneself to be able to give birth to a dancing star.", author: "Nietzsche" },
+      { text: "The higher we soar, the smaller we appear to those who cannot fly.", author: "Nietzsche" },
+      { text: "Become who you are.", author: "Nietzsche" },
+      { text: "The secret for harvesting from existence the greatest fruitfulness and the greatest enjoyment is to live dangerously.", author: "Nietzsche" },
+      // Kierkegaard
+      { text: "Life can only be understood backwards; but it must be lived forwards.", author: "Kierkegaard" },
+      { text: "The most common form of despair is not being who you are.", author: "Kierkegaard" },
+      { text: "Anxiety is the dizziness of freedom.", author: "Kierkegaard" },
+      { text: "To dare is to lose one's footing momentarily. Not to dare is to lose oneself.", author: "Kierkegaard" },
+      { text: "Once you label me you negate me.", author: "Kierkegaard" },
+      { text: "The highest and most beautiful things in life are not to be heard about, nor read about, nor seen, but, if one will, are to be lived.", author: "Kierkegaard" },
+      // Sartre
+      { text: "We are condemned to be free.", author: "Sartre" },
+      { text: "Man is nothing else but what he makes of himself.", author: "Sartre" },
+      { text: "Freedom is what you do with what has been done to you.", author: "Sartre" },
+      { text: "Everything has been figured out, except how to live.", author: "Sartre" },
+      { text: "Existence precedes essence.", author: "Sartre" },
+      { text: "Words are loaded pistols.", author: "Sartre" },
+    ];
+
+    let currentQuoteIndex = -1;
+
+    function getRandomQuote() {
+      let idx;
+      do {
+        idx = Math.floor(Math.random() * STOIC_QUOTES.length);
+      } while (idx === currentQuoteIndex && STOIC_QUOTES.length > 1);
+      currentQuoteIndex = idx;
+      return STOIC_QUOTES[idx];
+    }
+
+    function showQuote(animate) {
+      const textEl = document.getElementById('quote-text');
+      const authorEl = document.getElementById('quote-author');
+      if (animate) {
+        textEl.classList.add('fading');
+        authorEl.classList.add('fading');
+        setTimeout(() => {
+          const q = getRandomQuote();
+          textEl.textContent = q.text;
+          authorEl.textContent = '\u2014 ' + q.author;
+          textEl.classList.remove('fading');
+          authorEl.classList.remove('fading');
+        }, 350);
+      } else {
+        const q = getRandomQuote();
+        textEl.textContent = q.text;
+        authorEl.textContent = '\u2014 ' + q.author;
+      }
+    }
+
+    document.getElementById('quote-card').addEventListener('click', () => showQuote(true));
+
+    // --- Colour themes ---
+    const COLOUR_MAP = {
+      purple: { accent: '#b48eff', glow: 'rgba(180, 142, 255, 0.25)' },
+      blue:   { accent: '#5b9cf5', glow: 'rgba(91, 156, 245, 0.25)' },
+      green:  { accent: '#6dd4a0', glow: 'rgba(109, 212, 160, 0.25)' },
+      pink:   { accent: '#f06292', glow: 'rgba(240, 98, 146, 0.25)' },
+      gold:   { accent: '#ffd180', glow: 'rgba(255, 209, 128, 0.25)' }
+    };
+
+    function applyPreferences(prefs) {
+      if (!prefs) return;
+      const theme = COLOUR_MAP[prefs.color] || COLOUR_MAP.purple;
+      document.documentElement.style.setProperty('--accent', theme.accent);
+      document.documentElement.style.setProperty('--accent-glow', theme.glow);
+      document.querySelector('.titlebar-title').textContent = prefs.name + "'s FloatNote";
+    }
+
+    // --- State ---
+    let state = {
+      notes: { professional: '', personal: '' },
+      checklist: { professional: [], personal: [] },
+      completionLog: [],
+      preferences: null
+    };
+    let saveTimeout = null;
+    let activeNotesCategory = 'professional';
+    let activeChecklistCategory = 'professional';
+    let chartMode = 'daily'; // 'daily' or 'cumulative'
+    let checklistSort = 'none'; // 'none' | 'date' | 'priority'
+
+    // --- Custom undo/redo stack for DOM transformations ---
+    const undoStack = [];
+    const redoStack = [];
+    const MAX_UNDO = 100;
+
+    function pushUndo() {
+      const editor = document.getElementById('notes-editor');
+      if (!editor) return;
+      const html = editor.innerHTML;
+      if (undoStack.length && undoStack[undoStack.length - 1] === html) return; // no duplicate
+      undoStack.push(html);
+      if (undoStack.length > MAX_UNDO) undoStack.shift();
+      redoStack.length = 0; // clear redo on new action
+    }
+
+    function performUndo() {
+      const editor = document.getElementById('notes-editor');
+      if (!undoStack.length) return false;
+      redoStack.push(editor.innerHTML);
+      const prev = undoStack.pop();
+      editor.innerHTML = prev;
+      state.notes[activeNotesCategory] = prev;
+      scheduleSave();
+      return true;
+    }
+
+    function performRedo() {
+      const editor = document.getElementById('notes-editor');
+      if (!redoStack.length) return false;
+      undoStack.push(editor.innerHTML);
+      const next = redoStack.pop();
+      editor.innerHTML = next;
+      state.notes[activeNotesCategory] = next;
+      scheduleSave();
+      return true;
+    }
+
+    // --- Persistence ---
+    async function load() {
+      const loaded = await window.api.loadData();
+      state.notes = loaded.notes || { professional: '', personal: '' };
+      state.checklist = loaded.checklist || { professional: [], personal: [] };
+      state.completionLog = loaded.completionLog || [];
+      state.preferences = loaded.preferences || null;
+
+      if (state.preferences) {
+        applyPreferences(state.preferences);
+      } else {
+        document.getElementById('onboarding').classList.remove('hidden');
+      }
+
+      // Migrate plain text notes to HTML (wrap in <div> if no HTML tags present)
+      ['professional', 'personal'].forEach(cat => {
+        const n = state.notes[cat];
+        if (n && !/<[a-z][\s\S]*>/i.test(n)) {
+          state.notes[cat] = n.split('\n').map(l => '<div>' + (l || '<br>') + '</div>').join('');
+        }
+      });
+
+      document.getElementById('notes-editor').innerHTML = state.notes[activeNotesCategory] || '';
+      renderChecklist();
+      renderDashboard();
+    }
+
+    function scheduleSave() {
+      clearTimeout(saveTimeout);
+      saveTimeout = setTimeout(() => window.api.saveData(state), 300);
+    }
+
+    function todayStr() {
+      return new Date().toISOString().slice(0, 10);
+    }
+
+    // --- Tabs ---
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById('panel-' + tab.dataset.tab).classList.add('active');
+        if (tab.dataset.tab === 'dashboard') renderDashboard();
+      });
+    });
+
+    // --- Notes category toggle ---
+    function setNotesCategory(cat) {
+      activeNotesCategory = cat;
+      document.getElementById('notes-cat-pro').className = 'cat-btn' + (cat === 'professional' ? ' active-pro' : '');
+      document.getElementById('notes-cat-per').className = 'cat-btn' + (cat === 'personal' ? ' active-per' : '');
+      document.getElementById('notes-editor').innerHTML = state.notes[cat] || '';
+      // Reset undo/redo stacks on category switch
+      undoStack.length = 0;
+      redoStack.length = 0;
+    }
+    document.getElementById('notes-cat-pro').addEventListener('click', () => setNotesCategory('professional'));
+    document.getElementById('notes-cat-per').addEventListener('click', () => setNotesCategory('personal'));
+
+    document.getElementById('notes-editor').addEventListener('input', (e) => {
+      const editor = e.target;
+      const sel = window.getSelection();
+      if (sel.rangeCount) {
+        const node = sel.anchorNode;
+        if (node && node.nodeType === Node.TEXT_NODE) {
+          let block = node.parentElement;
+          while (block && block !== editor && block.parentElement !== editor) {
+            block = block.parentElement;
+          }
+          const isDirectText = (block === editor);
+          const container = isDirectText ? null : block;
+          const fullText = node.textContent || '';
+          const isSpecial = container && container.classList &&
+            (container.classList.contains('note-bullet') || container.classList.contains('note-heading') ||
+             container.classList.contains('note-title') || container.classList.contains('note-subheading') ||
+             container.classList.contains('note-numbered') || container.classList.contains('note-checklist'));
+
+          // Helper: replace node/container with a new element
+          function replaceWith(el) {
+            pushUndo();
+            if (container) { container.replaceWith(el); } else { node.remove(); editor.appendChild(el); }
+          }
+          function placeCursor(el, atEnd) {
+            const r = document.createRange();
+            if (atEnd && el.firstChild && el.firstChild.nodeType === Node.TEXT_NODE) {
+              r.setStart(el.firstChild, el.firstChild.textContent.length);
+            } else { r.setStart(el, 0); }
+            r.collapse(true); sel.removeAllRanges(); sel.addRange(r);
+          }
+
+          if (!isSpecial) {
+            // Auto-detect "- " → bullet
+            if (fullText.startsWith('- ') || fullText.startsWith('-\u00a0')) {
+              const rest = fullText.slice(2);
+              const bullet = document.createElement('div');
+              bullet.className = 'note-bullet';
+              bullet.textContent = rest || '';
+              if (!rest) bullet.innerHTML = '<br>';
+              replaceWith(bullet);
+              placeCursor(bullet, !!rest);
+            }
+            // Auto-detect "### " → subheading (check longest first)
+            else if (fullText.startsWith('### ') || fullText.startsWith('###\u00a0')) {
+              const rest = fullText.slice(4);
+              const el = document.createElement('div');
+              el.className = 'note-subheading';
+              el.textContent = rest || '';
+              if (!rest) el.innerHTML = '<br>';
+              const del = document.createElement('span');
+              del.className = 'section-delete'; del.textContent = '\u00d7';
+              del.setAttribute('contenteditable', 'false');
+              el.appendChild(del);
+              replaceWith(el);
+              placeCursor(el, !!rest);
+            }
+            // Auto-detect "## " → heading
+            else if (fullText.startsWith('## ') || fullText.startsWith('##\u00a0')) {
+              const rest = fullText.slice(3);
+              const el = document.createElement('div');
+              el.className = 'note-heading';
+              el.textContent = rest || '';
+              if (!rest) el.innerHTML = '<br>';
+              const del = document.createElement('span');
+              del.className = 'section-delete'; del.textContent = '\u00d7';
+              del.setAttribute('contenteditable', 'false');
+              el.appendChild(del);
+              replaceWith(el);
+              placeCursor(el, !!rest);
+            }
+            // Auto-detect "# " → title
+            else if (fullText.startsWith('# ') || fullText.startsWith('#\u00a0')) {
+              const rest = fullText.slice(2);
+              const el = document.createElement('div');
+              el.className = 'note-title';
+              el.textContent = rest || '';
+              if (!rest) el.innerHTML = '<br>';
+              const del = document.createElement('span');
+              del.className = 'section-delete'; del.textContent = '\u00d7';
+              del.setAttribute('contenteditable', 'false');
+              el.appendChild(del);
+              replaceWith(el);
+              placeCursor(el, !!rest);
+            }
+            // Auto-detect "1. " (digit + ". ") → numbered list
+            else if (/^\d+\.\s/.test(fullText) || /^\d+\.\u00a0/.test(fullText)) {
+              const match = fullText.match(/^(\d+)[.\u00a0]\s?/);
+              const rest = fullText.slice(match[0].length);
+              const el = document.createElement('div');
+              el.className = 'note-numbered';
+              el.setAttribute('data-num', match[1]);
+              el.textContent = rest || '';
+              if (!rest) el.innerHTML = '<br>';
+              replaceWith(el);
+              placeCursor(el, !!rest);
+            }
+            // Auto-detect "[] " or "[ ] " → checklist
+            else if (fullText.startsWith('[] ') || fullText.startsWith('[]\u00a0') ||
+                     fullText.startsWith('[ ] ') || fullText.startsWith('[ ]\u00a0')) {
+              const sliceLen = fullText.startsWith('[ ]') ? 4 : 3;
+              const rest = fullText.slice(sliceLen);
+              const cl = document.createElement('div');
+              cl.className = 'note-checklist';
+              const cb = document.createElement('input');
+              cb.type = 'checkbox'; cb.className = 'check-box';
+              cb.setAttribute('contenteditable', 'false');
+              const span = document.createElement('span');
+              span.className = 'check-text';
+              span.setAttribute('contenteditable', 'true');
+              span.textContent = rest || '';
+              if (!rest) span.innerHTML = '<br>';
+              cl.appendChild(cb); cl.appendChild(span);
+              replaceWith(cl);
+              const r = document.createRange();
+              if (rest) { r.setStart(span.firstChild, rest.length); }
+              else { r.setStart(span, 0); }
+              r.collapse(true); sel.removeAllRanges(); sel.addRange(r);
+            }
+          }
+
+          // Inline code: detect closing backtick pattern `text`
+          const backtickMatch = fullText.match(/`([^`]+)`$/);
+          if (backtickMatch) {
+            pushUndo();
+            const codeText = backtickMatch[1];
+            const matchStart = fullText.lastIndexOf('`' + codeText + '`');
+            // Split text node: before, code, after
+            const before = fullText.slice(0, matchStart);
+            const textNode = node;
+            const parent = textNode.parentNode;
+            // Clear the backtick pattern and insert code element
+            textNode.textContent = before;
+            const codeEl = document.createElement('code');
+            codeEl.textContent = codeText;
+            const afterNode = document.createTextNode('\u00a0');
+            if (textNode.nextSibling) {
+              parent.insertBefore(codeEl, textNode.nextSibling);
+              parent.insertBefore(afterNode, codeEl.nextSibling);
+            } else {
+              parent.appendChild(codeEl);
+              parent.appendChild(afterNode);
+            }
+            const r = document.createRange();
+            r.setStart(afterNode, 1);
+            r.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(r);
+          }
+        }
+      }
+      state.notes[activeNotesCategory] = editor.innerHTML;
+      scheduleSave();
+    });
+
+    // --- Notes: keyboard handlers ---
+    document.getElementById('notes-editor').addEventListener('keydown', (e) => {
+      const editor = e.currentTarget;
+
+      // Ctrl+Z: undo (custom stack)
+      if (e.metaKey && !e.shiftKey && e.key === 'z') {
+        e.preventDefault();
+        performUndo();
+        return;
+      }
+
+      // Ctrl+Y or Ctrl+Shift+Z: redo
+      if ((e.metaKey && !e.shiftKey && e.key === 'y') || (e.metaKey && e.shiftKey && e.key === 'Z')) {
+        e.preventDefault();
+        performRedo();
+        return;
+      }
+
+      // Snapshot undo state before any custom transformation
+      // (skip for navigation keys, typing, and undo/redo itself)
+      const transformKeys = ['b','i','u','h','l','S','H','L','Tab','Backspace','Enter'];
+      if (e.metaKey || e.key === 'Tab' || e.key === 'Backspace' || e.key === 'Enter') {
+        const k = e.key;
+        if (transformKeys.includes(k) || (e.metaKey && transformKeys.includes(k.toLowerCase()))) {
+          pushUndo();
+        }
+      }
+
+      // Ctrl+B: toggle bold (inline formatting)
+      if (e.metaKey && !e.shiftKey && e.key === 'b') {
+        e.preventDefault();
+        document.execCommand('bold');
+        state.notes[activeNotesCategory] = editor.innerHTML;
+        scheduleSave();
+        return;
+      }
+
+      // Ctrl+I: toggle italic
+      if (e.metaKey && !e.shiftKey && e.key === 'i') {
+        e.preventDefault();
+        document.execCommand('italic');
+        state.notes[activeNotesCategory] = editor.innerHTML;
+        scheduleSave();
+        return;
+      }
+
+      // Ctrl+U: toggle underline
+      if (e.metaKey && !e.shiftKey && e.key === 'u') {
+        e.preventDefault();
+        document.execCommand('underline');
+        state.notes[activeNotesCategory] = editor.innerHTML;
+        scheduleSave();
+        return;
+      }
+
+      // Ctrl+Shift+S: toggle strikethrough
+      if (e.metaKey && e.shiftKey && e.key === 'S') {
+        e.preventDefault();
+        document.execCommand('strikeThrough');
+        state.notes[activeNotesCategory] = editor.innerHTML;
+        scheduleSave();
+        return;
+      }
+
+      // Ctrl+Shift+H: wrap selected text as section heading (old Ctrl+B)
+      if (e.metaKey && e.shiftKey && e.key === 'H') {
+        e.preventDefault();
+        const sel = window.getSelection();
+        if (!sel.rangeCount) return;
+        const range = sel.getRangeAt(0);
+        const selectedText = range.toString().trim();
+        if (!selectedText) return;
+
+        range.deleteContents();
+        const heading = document.createElement('div');
+        heading.className = 'note-heading';
+        heading.textContent = selectedText;
+        const del = document.createElement('span');
+        del.className = 'section-delete';
+        del.textContent = '\u00d7';
+        del.setAttribute('contenteditable', 'false');
+        heading.appendChild(del);
+        range.insertNode(heading);
+
+        const r = document.createRange();
+        r.setStartAfter(heading);
+        r.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(r);
+
+        state.notes[activeNotesCategory] = editor.innerHTML;
+        scheduleSave();
+        return;
+      }
+
+      // Ctrl+H: wrap selected text as heading (## equivalent)
+      if (e.metaKey && !e.shiftKey && e.key === 'h') {
+        e.preventDefault();
+        const sel = window.getSelection();
+        if (!sel.rangeCount) return;
+        const range = sel.getRangeAt(0);
+        const selectedText = range.toString().trim();
+        if (!selectedText) return;
+
+        range.deleteContents();
+        const heading = document.createElement('div');
+        heading.className = 'note-heading';
+        heading.textContent = selectedText;
+        const del = document.createElement('span');
+        del.className = 'section-delete';
+        del.textContent = '\u00d7';
+        del.setAttribute('contenteditable', 'false');
+        heading.appendChild(del);
+        range.insertNode(heading);
+
+        const r = document.createRange();
+        r.setStartAfter(heading);
+        r.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(r);
+
+        state.notes[activeNotesCategory] = editor.innerHTML;
+        scheduleSave();
+        return;
+      }
+
+      // Ctrl+Shift+L: toggle checklist on current line
+      if (e.metaKey && e.shiftKey && e.key === 'L') {
+        e.preventDefault();
+        const sel = window.getSelection();
+        if (!sel.rangeCount) return;
+        const node = sel.anchorNode;
+        let block = node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
+        while (block && block !== editor && block.parentElement !== editor) {
+          block = block.parentElement;
+        }
+        // If inside a check-text span, go up to note-checklist
+        if (block && block.classList && block.classList.contains('check-text')) {
+          block = block.parentElement;
+        }
+
+        if (block && block.classList && block.classList.contains('note-checklist')) {
+          // Unwrap checklist to plain div
+          const textSpan = block.querySelector('.check-text');
+          const plain = document.createElement('div');
+          plain.textContent = (textSpan ? textSpan.textContent : block.textContent) || '';
+          if (!plain.textContent) plain.innerHTML = '<br>';
+          block.replaceWith(plain);
+          const r = document.createRange();
+          r.selectNodeContents(plain);
+          r.collapse(false);
+          sel.removeAllRanges();
+          sel.addRange(r);
+        } else if (block && block !== editor && block.tagName === 'DIV') {
+          // Convert to checklist
+          const text = block.textContent || '';
+          const cl = document.createElement('div');
+          cl.className = 'note-checklist';
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.className = 'check-box';
+          cb.setAttribute('contenteditable', 'false');
+          const span = document.createElement('span');
+          span.className = 'check-text';
+          span.setAttribute('contenteditable', 'true');
+          span.textContent = text;
+          if (!text) span.innerHTML = '<br>';
+          cl.appendChild(cb);
+          cl.appendChild(span);
+          block.replaceWith(cl);
+          const r = document.createRange();
+          r.selectNodeContents(span);
+          r.collapse(false);
+          sel.removeAllRanges();
+          sel.addRange(r);
+        }
+        state.notes[activeNotesCategory] = editor.innerHTML;
+        scheduleSave();
+        return;
+      }
+
+      // Ctrl+L: toggle bullet on selected text / current line(s)
+      if (e.metaKey && e.key === 'l') {
+        e.preventDefault();
+        const sel = window.getSelection();
+        if (!sel.rangeCount) return;
+
+        // Helper: find direct-child block of editor for a given node
+        function findBlock(n) {
+          let b = n.nodeType === Node.TEXT_NODE ? n.parentElement : n;
+          while (b && b !== editor && b.parentElement !== editor) b = b.parentElement;
+          return (b && b !== editor) ? b : null;
+        }
+
+        // Collect all direct-child blocks in the selection range
+        const range = sel.getRangeAt(0);
+        const startBlock = findBlock(range.startContainer);
+        const endBlock = findBlock(range.endContainer);
+
+        const blocks = [];
+        if (startBlock) {
+          let cur = startBlock;
+          while (cur) {
+            if (cur.nodeType === Node.ELEMENT_NODE && cur.parentElement === editor) {
+              blocks.push(cur);
+            }
+            if (cur === endBlock) break;
+            cur = cur.nextElementSibling;
+          }
+        }
+
+        // If no blocks found, fall back to single-block from anchor
+        if (!blocks.length) {
+          const b = findBlock(sel.anchorNode);
+          if (b) blocks.push(b);
+        }
+
+        if (!blocks.length) return;
+
+        // Determine toggle direction: if ALL are bullets, unbullet; otherwise bullet all
+        const allBullets = blocks.every(b => b.classList && b.classList.contains('note-bullet'));
+        const headingTypes = ['note-heading', 'note-title', 'note-subheading'];
+
+        blocks.forEach(block => {
+          if (allBullets) {
+            // Unwrap bullet to plain div
+            const plain = document.createElement('div');
+            plain.textContent = block.textContent || '';
+            if (!plain.textContent) plain.innerHTML = '<br>';
+            block.replaceWith(plain);
+          } else if (!block.classList.contains('note-bullet')) {
+            // Convert to bullet (skip headings)
+            const isHeading = headingTypes.some(h => block.classList.contains(h));
+            if (!isHeading && block.tagName === 'DIV') {
+              block.className = 'note-bullet';
+            }
+          }
+        });
+
+        state.notes[activeNotesCategory] = editor.innerHTML;
+        scheduleSave();
+        return;
+      }
+
+      // Tab / Shift+Tab: indent/outdent list items
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const sel = window.getSelection();
+        if (!sel.rangeCount) return;
+        const node = sel.anchorNode;
+        let block = node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
+        while (block && block !== editor && block.parentElement !== editor) {
+          block = block.parentElement;
+        }
+        // Also check if inside check-text
+        if (block && block.classList && block.classList.contains('check-text')) {
+          block = block.parentElement;
+        }
+        if (block && block.classList && (block.classList.contains('note-bullet') ||
+            block.classList.contains('note-numbered') || block.classList.contains('note-checklist'))) {
+          const curLevel = parseInt(block.getAttribute('data-indent') || '0');
+          if (e.shiftKey) {
+            // Outdent
+            const newLevel = Math.max(0, curLevel - 1);
+            block.setAttribute('data-indent', newLevel);
+            block.classList.remove('indent-1', 'indent-2', 'indent-3');
+            if (newLevel > 0) block.classList.add('indent-' + newLevel);
+          } else {
+            // Indent
+            const newLevel = Math.min(3, curLevel + 1);
+            block.setAttribute('data-indent', newLevel);
+            block.classList.remove('indent-1', 'indent-2', 'indent-3');
+            block.classList.add('indent-' + newLevel);
+          }
+          state.notes[activeNotesCategory] = editor.innerHTML;
+          scheduleSave();
+        }
+        return;
+      }
+
+      // Backspace: unwrap headings/titles/subheadings back to plain text
+      if (e.key === 'Backspace') {
+        const sel = window.getSelection();
+        if (!sel.rangeCount) return;
+        let node = sel.anchorNode;
+        const hEl = node.nodeType === Node.TEXT_NODE
+          ? node.parentElement.closest('.note-heading, .note-title, .note-subheading')
+          : node.closest('.note-heading, .note-title, .note-subheading');
+        if (hEl && hEl.closest('.notes-editor') === editor) {
+          const hText = hEl.textContent.replace('\u00d7', '').trim();
+          if (!hText) {
+            e.preventDefault();
+            hEl.remove();
+            state.notes[activeNotesCategory] = editor.innerHTML;
+            scheduleSave();
+            return;
+          }
+          if (sel.anchorOffset === 0 && node === hEl.firstChild) {
+            e.preventDefault();
+            const plain = document.createElement('div');
+            plain.textContent = hText;
+            hEl.parentNode.replaceChild(plain, hEl);
+            const r = document.createRange();
+            r.setStart(plain.firstChild, 0);
+            r.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(r);
+            state.notes[activeNotesCategory] = editor.innerHTML;
+            scheduleSave();
+          }
+        }
+        return;
+      }
+
+      // Enter: auto-continue bullets, numbered lists, and checklists
+      if (e.key === 'Enter' && !e.shiftKey) {
+        const sel = window.getSelection();
+        if (!sel.rangeCount) return;
+        const node = sel.anchorNode;
+
+        // Helper: find closest list-type ancestor
+        let listItem = node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
+        while (listItem && listItem !== editor &&
+               !listItem.classList.contains('note-bullet') &&
+               !listItem.classList.contains('note-numbered') &&
+               !listItem.classList.contains('note-checklist')) {
+          listItem = listItem.parentElement;
+        }
+        if (!listItem || listItem === editor) return;
+
+        // --- Bullet ---
+        if (listItem.classList.contains('note-bullet')) {
+          e.preventDefault();
+          const text = listItem.textContent || '';
+          if (!text.trim()) {
+            const plain = document.createElement('div');
+            plain.innerHTML = '<br>';
+            listItem.replaceWith(plain);
+            const r = document.createRange();
+            r.setStart(plain, 0); r.collapse(true);
+            sel.removeAllRanges(); sel.addRange(r);
+          } else {
+            const nb = document.createElement('div');
+            nb.className = 'note-bullet';
+            nb.innerHTML = '<br>';
+            // Copy indent level
+            const indent = listItem.getAttribute('data-indent');
+            if (indent && indent !== '0') { nb.setAttribute('data-indent', indent); nb.classList.add('indent-' + indent); }
+            listItem.after(nb);
+            const r = document.createRange();
+            r.setStart(nb, 0); r.collapse(true);
+            sel.removeAllRanges(); sel.addRange(r);
+          }
+          state.notes[activeNotesCategory] = editor.innerHTML;
+          scheduleSave();
+          return;
+        }
+
+        // --- Numbered list ---
+        if (listItem.classList.contains('note-numbered')) {
+          e.preventDefault();
+          const text = listItem.textContent || '';
+          if (!text.trim()) {
+            const plain = document.createElement('div');
+            plain.innerHTML = '<br>';
+            listItem.replaceWith(plain);
+            const r = document.createRange();
+            r.setStart(plain, 0); r.collapse(true);
+            sel.removeAllRanges(); sel.addRange(r);
+          } else {
+            const curNum = parseInt(listItem.getAttribute('data-num') || '1');
+            const nn = document.createElement('div');
+            nn.className = 'note-numbered';
+            nn.setAttribute('data-num', curNum + 1);
+            nn.innerHTML = '<br>';
+            const indent = listItem.getAttribute('data-indent');
+            if (indent && indent !== '0') { nn.setAttribute('data-indent', indent); nn.classList.add('indent-' + indent); }
+            listItem.after(nn);
+            // Renumber subsequent siblings
+            let sib = nn.nextElementSibling;
+            let num = curNum + 2;
+            while (sib && sib.classList.contains('note-numbered')) {
+              sib.setAttribute('data-num', num);
+              num++;
+              sib = sib.nextElementSibling;
+            }
+            const r = document.createRange();
+            r.setStart(nn, 0); r.collapse(true);
+            sel.removeAllRanges(); sel.addRange(r);
+          }
+          state.notes[activeNotesCategory] = editor.innerHTML;
+          scheduleSave();
+          return;
+        }
+
+        // --- Checklist ---
+        if (listItem.classList.contains('note-checklist')) {
+          e.preventDefault();
+          const textSpan = listItem.querySelector('.check-text');
+          const text = textSpan ? textSpan.textContent : listItem.textContent;
+          if (!text || !text.trim()) {
+            const plain = document.createElement('div');
+            plain.innerHTML = '<br>';
+            listItem.replaceWith(plain);
+            const r = document.createRange();
+            r.setStart(plain, 0); r.collapse(true);
+            sel.removeAllRanges(); sel.addRange(r);
+          } else {
+            const cl = document.createElement('div');
+            cl.className = 'note-checklist';
+            const cb = document.createElement('input');
+            cb.type = 'checkbox'; cb.className = 'check-box';
+            cb.setAttribute('contenteditable', 'false');
+            const span = document.createElement('span');
+            span.className = 'check-text';
+            span.setAttribute('contenteditable', 'true');
+            span.innerHTML = '<br>';
+            cl.appendChild(cb); cl.appendChild(span);
+            const indent = listItem.getAttribute('data-indent');
+            if (indent && indent !== '0') { cl.setAttribute('data-indent', indent); cl.classList.add('indent-' + indent); }
+            listItem.after(cl);
+            const r = document.createRange();
+            r.setStart(span, 0); r.collapse(true);
+            sel.removeAllRanges(); sel.addRange(r);
+          }
+          state.notes[activeNotesCategory] = editor.innerHTML;
+          scheduleSave();
+          return;
+        }
+      }
+    });
+
+    // --- Notes: paste handler (plain text by default) ---
+    document.getElementById('notes-editor').addEventListener('paste', (e) => {
+      // Ctrl+Shift+V: allow rich paste (don't prevent default)
+      if (e.metaKey && e.shiftKey) return;
+      // Default: paste as plain text
+      e.preventDefault();
+      const text = (e.clipboardData || window.clipboardData).getData('text/plain');
+      document.execCommand('insertText', false, text);
+    });
+
+    // --- Notes: section delete + checkbox toggle via event delegation ---
+    document.getElementById('notes-editor').addEventListener('click', (e) => {
+      // Section delete button (×)
+      if (e.target.classList.contains('section-delete')) {
+        e.preventDefault();
+        e.stopPropagation();
+        const heading = e.target.closest('.note-heading, .note-title, .note-subheading');
+        if (heading) {
+          heading.remove();
+          const editor = document.getElementById('notes-editor');
+          state.notes[activeNotesCategory] = editor.innerHTML;
+          scheduleSave();
+        }
+      }
+    });
+
+    // --- Notes: checklist checkbox change ---
+    document.getElementById('notes-editor').addEventListener('change', (e) => {
+      if (e.target.classList.contains('check-box')) {
+        const cl = e.target.closest('.note-checklist');
+        if (cl) {
+          if (e.target.checked) {
+            cl.classList.add('checked');
+          } else {
+            cl.classList.remove('checked');
+          }
+          const editor = document.getElementById('notes-editor');
+          state.notes[activeNotesCategory] = editor.innerHTML;
+          scheduleSave();
+        }
+      }
+    });
+
+    // --- Checklist category toggle ---
+    function setChecklistCategory(cat) {
+      activeChecklistCategory = cat;
+      document.getElementById('cl-cat-pro').className = 'cat-btn' + (cat === 'professional' ? ' active-pro' : '');
+      document.getElementById('cl-cat-per').className = 'cat-btn' + (cat === 'personal' ? ' active-per' : '');
+      renderChecklist();
+    }
+    document.getElementById('cl-cat-pro').addEventListener('click', () => setChecklistCategory('professional'));
+    document.getElementById('cl-cat-per').addEventListener('click', () => setChecklistCategory('personal'));
+
+    // --- Checklist ---
+    const PRIORITY_CYCLE = ['none', 'high', 'medium', 'low'];
+
+    function getSortedItems(items) {
+      const indexed = items.map((item, i) => ({ item, originalIndex: i }));
+      if (checklistSort === 'date') {
+        indexed.sort((a, b) => {
+          if (!a.item.addedAt && !b.item.addedAt) return 0;
+          if (!a.item.addedAt) return 1;
+          if (!b.item.addedAt) return -1;
+          return a.item.addedAt.localeCompare(b.item.addedAt);
+        });
+      } else if (checklistSort === 'priority') {
+        const order = { high: 0, medium: 1, low: 2, none: 3 };
+        indexed.sort((a, b) => order[a.item.priority || 'none'] - order[b.item.priority || 'none']);
+      }
+      return indexed;
+    }
+
+    function formatDeadline(dateStr) {
+      if (!dateStr) return '';
+      const d = new Date(dateStr + 'T00:00:00');
+      return 'Due ' + d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    }
+
+    function isOverdue(dateStr) {
+      if (!dateStr) return false;
+      return dateStr < todayStr();
+    }
+
+    function formatAddedDate(dateStr) {
+      if (!dateStr) return 'Date unknown';
+      const d = new Date(dateStr + 'T00:00:00');
+      return 'Added ' + d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+
+    function renderChecklist() {
+      const cat = activeChecklistCategory;
+      const items = state.checklist[cat] || [];
+      const container = document.getElementById('checklist-items');
+      container.innerHTML = '';
+
+      getSortedItems(items).forEach(({ item, originalIndex: i }) => {
+        const priority = item.priority || 'none';
+        const div = document.createElement('div');
+        div.className = 'checklist-item' + (item.done ? ' checked' : '') + (priority !== 'none' ? ' priority-' + priority : '');
+
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = item.done;
+        cb.addEventListener('change', () => {
+          const wasDone = state.checklist[cat][i].done;
+          state.checklist[cat][i].done = cb.checked;
+          if (cb.checked && !wasDone) {
+            state.completionLog.push({ date: todayStr(), category: cat });
+          } else if (!cb.checked && wasDone) {
+            for (let j = state.completionLog.length - 1; j >= 0; j--) {
+              if (state.completionLog[j].category === cat) {
+                state.completionLog.splice(j, 1);
+                break;
+              }
+            }
+          }
+          scheduleSave();
+          renderChecklist();
+        });
+
+        const span = document.createElement('span');
+        span.className = 'item-text';
+        span.textContent = item.text;
+
+        const dateBadge = document.createElement('span');
+        dateBadge.className = 'item-date-badge';
+        dateBadge.textContent = formatAddedDate(item.addedAt);
+
+        // Deadline: hidden date input + calendar button
+        const deadlineInput = document.createElement('input');
+        deadlineInput.type = 'date';
+        deadlineInput.style.cssText = 'position:fixed;top:-200px;left:-200px;opacity:0;width:0;height:0;border:0;padding:0;';
+        if (item.deadline) deadlineInput.value = item.deadline;
+        deadlineInput.addEventListener('change', () => {
+          const val = deadlineInput.value || undefined;
+          if (val) state.checklist[cat][i].deadline = val;
+          else delete state.checklist[cat][i].deadline;
+          scheduleSave();
+          renderChecklist();
+        });
+
+        const dlOverdue = item.deadline && isOverdue(item.deadline);
+        const deadlineBtn = document.createElement('button');
+        deadlineBtn.className = 'deadline-btn' + (item.deadline ? (dlOverdue ? ' overdue' : ' has-deadline') : '');
+        deadlineBtn.textContent = '\uD83D\uDCC5';
+        deadlineBtn.title = item.deadline ? 'Change deadline' : 'Set deadline';
+        deadlineBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          document.body.appendChild(deadlineInput);
+          if (deadlineInput.showPicker) deadlineInput.showPicker();
+          else deadlineInput.click();
+        });
+
+        const priorityBtn = document.createElement('button');
+        priorityBtn.className = 'priority-btn' + (priority !== 'none' ? ' p-' + priority : '');
+        priorityBtn.textContent = '\u2691';
+        const priorityLabels = { none: 'Set priority', high: 'High priority', medium: 'Medium priority', low: 'Low priority' };
+        priorityBtn.title = priorityLabels[priority];
+        priorityBtn.addEventListener('click', () => {
+          const cur = state.checklist[cat][i].priority || 'none';
+          state.checklist[cat][i].priority = PRIORITY_CYCLE[(PRIORITY_CYCLE.indexOf(cur) + 1) % PRIORITY_CYCLE.length];
+          scheduleSave();
+          renderChecklist();
+        });
+
+        const del = document.createElement('button');
+        del.className = 'delete-btn';
+        del.textContent = '\u00d7';
+        del.addEventListener('click', () => {
+          state.checklist[cat].splice(i, 1);
+          scheduleSave();
+          renderChecklist();
+        });
+
+        div.appendChild(cb);
+        div.appendChild(span);
+        if (item.deadline) {
+          const dlBadge = document.createElement('span');
+          dlBadge.className = 'deadline-badge' + (dlOverdue ? ' overdue' : '');
+          dlBadge.textContent = formatDeadline(item.deadline);
+          div.appendChild(dlBadge);
+        }
+        div.appendChild(dateBadge);
+        div.appendChild(deadlineBtn);
+        div.appendChild(priorityBtn);
+        div.appendChild(del);
+        container.appendChild(div);
+      });
+
+      const inputRow = document.createElement('div');
+      inputRow.className = 'inline-input';
+
+      const bullet = document.createElement('div');
+      bullet.className = 'bullet';
+
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.placeholder = 'Type a task and press Enter...';
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          const text = input.value.trim();
+          if (!text) return;
+          if (!state.checklist[cat]) state.checklist[cat] = [];
+          state.checklist[cat].push({ text, done: false, priority: 'none', addedAt: todayStr() });
+          scheduleSave();
+          renderChecklist();
+          setTimeout(() => {
+            const newInput = container.querySelector('.inline-input input');
+            if (newInput) newInput.focus();
+          }, 0);
+        }
+      });
+
+      inputRow.appendChild(bullet);
+      inputRow.appendChild(input);
+      container.appendChild(inputRow);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    // --- Clean list ---
+    function cleanChecklist() {
+      const cat = activeChecklistCategory;
+      const before = (state.checklist[cat] || []).length;
+      state.checklist[cat] = (state.checklist[cat] || []).filter(item => !item.done);
+      if (state.checklist[cat].length < before) {
+        scheduleSave();
+        renderChecklist();
+      }
+    }
+    document.getElementById('clean-btn').addEventListener('click', cleanChecklist);
+
+    document.getElementById('sort-select').addEventListener('change', (e) => {
+      checklistSort = e.target.value;
+      renderChecklist();
+    });
+
+    // --- Chart mode toggle ---
+    document.getElementById('chart-daily').addEventListener('click', () => {
+      if (chartMode === 'daily') return;
+      chartMode = 'daily';
+      document.getElementById('chart-daily').classList.add('active');
+      document.getElementById('chart-cumulative').classList.remove('active');
+      renderChart(state.completionLog || []);
+    });
+    document.getElementById('chart-cumulative').addEventListener('click', () => {
+      if (chartMode === 'cumulative') return;
+      chartMode = 'cumulative';
+      document.getElementById('chart-cumulative').classList.add('active');
+      document.getElementById('chart-daily').classList.remove('active');
+      renderChart(state.completionLog || []);
+    });
+
+    // --- Dashboard ---
+    function renderDashboard() {
+      const log = state.completionLog || [];
+      const proItems = state.checklist.professional || [];
+      const perItems = state.checklist.personal || [];
+
+      const totalCompleted = log.length;
+      const pendingPro = proItems.filter(i => !i.done).length;
+      const pendingPer = perItems.filter(i => !i.done).length;
+      const proDone = log.filter(e => e.category === 'professional').length;
+      const perDone = log.filter(e => e.category === 'personal').length;
+
+      document.getElementById('stat-total').textContent = totalCompleted;
+      document.getElementById('stat-pending').textContent = pendingPro + pendingPer;
+      document.getElementById('stat-pro').textContent = proDone;
+      document.getElementById('stat-per').textContent = perDone;
+
+      renderChart(log);
+    }
+
+    function renderChart(log) {
+      const canvas = document.getElementById('chart');
+      const ctx = canvas.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const w = rect.width - 28;
+      const h = 180;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      canvas.style.width = w + 'px';
+      canvas.style.height = h + 'px';
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      // Build daily counts for last 14 days
+      const days = [];
+      const today = new Date();
+      for (let i = 13; i >= 0; i--) {
+        const d = new Date(today);
+        d.setDate(d.getDate() - i);
+        days.push(d.toISOString().slice(0, 10));
+      }
+
+      const proCounts = {};
+      const perCounts = {};
+      days.forEach(d => { proCounts[d] = 0; perCounts[d] = 0; });
+      log.forEach(entry => {
+        if (proCounts[entry.date] !== undefined && entry.category === 'professional') proCounts[entry.date]++;
+        if (perCounts[entry.date] !== undefined && entry.category === 'personal') perCounts[entry.date]++;
+      });
+
+      // For cumulative mode, also count all completions before the 14-day window
+      let proRunning = 0;
+      let perRunning = 0;
+      if (chartMode === 'cumulative') {
+        const firstDay = days[0];
+        log.forEach(entry => {
+          if (entry.date < firstDay) {
+            if (entry.category === 'professional') proRunning++;
+            else if (entry.category === 'personal') perRunning++;
+          }
+        });
+      }
+
+      // Build display values
+      const proDisplay = [];
+      const perDisplay = [];
+      if (chartMode === 'cumulative') {
+        days.forEach(d => {
+          proRunning += proCounts[d];
+          perRunning += perCounts[d];
+          proDisplay.push(proRunning);
+          perDisplay.push(perRunning);
+        });
+      } else {
+        days.forEach(d => {
+          proDisplay.push(proCounts[d]);
+          perDisplay.push(perCounts[d]);
+        });
+      }
+
+      const maxVal = Math.max(1, ...proDisplay.map((v, i) => v + perDisplay[i]));
+      const chartH = h - 30;
+      const originX = 30;
+      const originY = h - 20;
+
+      // Grid lines
+      ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+      ctx.lineWidth = 0.5;
+      for (let i = 0; i <= 4; i++) {
+        const y = originY - (chartH / 4) * i;
+        ctx.beginPath();
+        ctx.moveTo(originX, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+
+      // Y-axis labels
+      ctx.fillStyle = '#5a5c74';
+      ctx.font = '10px -apple-system, BlinkMacSystemFont, SF Pro Text, system-ui, sans-serif';
+      ctx.textAlign = 'right';
+      for (let i = 0; i <= 4; i++) {
+        const val = Math.round((maxVal / 4) * i);
+        const y = originY - (chartH / 4) * i;
+        ctx.fillText(val, originX - 4, y + 3);
+      }
+
+      if (chartMode === 'cumulative') {
+        // Line chart for cumulative
+        const barAreaW = w - 40;
+        const step = barAreaW / (days.length - 1);
+
+        // Total fill (area under curve)
+        ctx.beginPath();
+        ctx.moveTo(originX, originY);
+        days.forEach((d, i) => {
+          const x = originX + step * i;
+          const totalVal = proDisplay[i] + perDisplay[i];
+          const y = originY - (totalVal / maxVal) * chartH;
+          if (i === 0) ctx.lineTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.lineTo(originX + step * (days.length - 1), originY);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(180, 142, 255, 0.06)';
+        ctx.fill();
+
+        // Professional line
+        ctx.beginPath();
+        ctx.strokeStyle = '#5b9cf5';
+        ctx.lineWidth = 2;
+        ctx.lineJoin = 'round';
+        days.forEach((d, i) => {
+          const x = originX + step * i;
+          const y = originY - (proDisplay[i] / maxVal) * chartH;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        // Personal line
+        ctx.beginPath();
+        ctx.strokeStyle = '#6dd4a0';
+        ctx.lineWidth = 2;
+        ctx.lineJoin = 'round';
+        days.forEach((d, i) => {
+          const x = originX + step * i;
+          const y = originY - (perDisplay[i] / maxVal) * chartH;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        // Dots on lines
+        days.forEach((d, i) => {
+          const x = originX + step * i;
+          // Pro dot
+          const yPro = originY - (proDisplay[i] / maxVal) * chartH;
+          ctx.fillStyle = '#5b9cf5';
+          ctx.beginPath();
+          ctx.arc(x, yPro, 3, 0, Math.PI * 2);
+          ctx.fill();
+          // Per dot
+          const yPer = originY - (perDisplay[i] / maxVal) * chartH;
+          ctx.fillStyle = '#6dd4a0';
+          ctx.beginPath();
+          ctx.arc(x, yPer, 3, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Date labels
+        days.forEach((d, i) => {
+          if (i % 2 === 0 || days.length <= 7) {
+            const x = originX + step * i;
+            ctx.fillStyle = '#5a5c74';
+            ctx.font = '9px -apple-system, BlinkMacSystemFont, SF Pro Text, system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(d.slice(5), x, originY + 12);
+          }
+        });
+
+      } else {
+        // Bar chart for daily
+        const barAreaW = w - 40;
+        const barW = Math.max(4, (barAreaW / days.length) - 6);
+
+        days.forEach((d, i) => {
+          const x = originX + (barAreaW / days.length) * i + 3;
+          const proH = (proDisplay[i] / maxVal) * chartH;
+          const perH = (perDisplay[i] / maxVal) * chartH;
+          const totalH = proH + perH;
+
+          if (proH > 0) {
+            ctx.fillStyle = '#5b9cf5';
+            ctx.beginPath();
+            ctx.roundRect(x, originY - totalH, barW, proH, [3, 3, 0, 0]);
+            ctx.fill();
+          }
+
+          if (perH > 0) {
+            ctx.fillStyle = '#6dd4a0';
+            ctx.beginPath();
+            ctx.roundRect(x, originY - perH, barW, perH, [3, 3, 0, 0]);
+            ctx.fill();
+          }
+
+          if (proH === 0 && perH === 0) {
+            ctx.fillStyle = 'rgba(255,255,255,0.03)';
+            ctx.beginPath();
+            ctx.roundRect(x, originY - 3, barW, 3, [2, 2, 0, 0]);
+            ctx.fill();
+          }
+
+          if (i % 2 === 0 || days.length <= 7) {
+            ctx.fillStyle = '#5a5c74';
+            ctx.font = '9px -apple-system, BlinkMacSystemFont, SF Pro Text, system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(d.slice(5), x + barW / 2, originY + 12);
+          }
+        });
+      }
+    }
+
+    // --- Onboarding ---
+    document.getElementById('onboard-go').addEventListener('click', () => {
+      const name = document.getElementById('onboard-name').value.trim();
+      if (!name) {
+        document.getElementById('onboard-error').textContent = 'Please enter your name.';
+        return;
+      }
+      const color = document.getElementById('onboard-color').value;
+      state.preferences = { name, color };
+      applyPreferences(state.preferences);
+      scheduleSave();
+      document.getElementById('onboarding').classList.add('hidden');
+    });
+
+    document.getElementById('onboard-name').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') document.getElementById('onboard-go').click();
+    });
+
+    // --- Init ---
+    showQuote(false);
+    load();
+    setInterval(() => showQuote(true), 60000);
+  </script>
+</body>
+</html>
