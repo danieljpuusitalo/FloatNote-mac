@@ -115,3 +115,5 @@ FloatNote is intentionally simple. One HTML file. No frameworks. No dependencies
 ## License
 
 MIT License
+
+Author: [Daniel Uusitalo](https://danieluusitalo.com)
